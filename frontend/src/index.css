@@ -1,0 +1,43 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
+
+:root {
+  font-family: 'Cairo', 'Segoe UI', sans-serif;
+  color: #19172e;
+  background: #f7f6fc;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --primary: #5b4ce2;
+  --primary-deep: #4738c9;
+  --primary-soft: #edeafe;
+  --coral: #ff7058;
+  --coral-soft: #fff0ed;
+  --amber: #ffc857;
+  --amber-soft: #fff6db;
+  --ink: #19172e;
+  --muted: #77748f;
+  --line: #e5e2f1;
+  --surface: #ffffff;
+  --surface-low: #f1effa;
+  --canvas: #f7f6fc;
+  --green: #188655;
+  --red: #cf3c3c;
+  --shadow-sm: 0 4px 18px rgba(35, 29, 91, .045);
+  --shadow-card: 0 10px 32px rgba(35, 29, 91, .055);
+  --radius: 16px;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+html { min-width: 320px; scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; min-height: 100vh; color: var(--ink); background: var(--canvas); }
+body, button, input, textarea { font-family: 'Cairo', 'Segoe UI', sans-serif; }
+button, input, textarea { font-size: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .62; }
+a { color: inherit; text-decoration: none; }
+img, svg { display: block; }
+#root { min-height: 100vh; }
+::selection { color: #fff; background: var(--primary); }
+:focus-visible { outline: 3px solid rgba(91, 76, 226, .3); outline-offset: 2px; }
