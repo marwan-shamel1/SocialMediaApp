@@ -12,7 +12,8 @@ export class ApiError extends Error {
 export async function api(path, options = {}) {
   const token = localStorage.getItem('sma_access_token')
   const headers = new Headers(options.headers || {})
-  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
+  if (options.body && !isFormData && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`)
 
   let response

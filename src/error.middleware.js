@@ -16,6 +16,16 @@ export function errorHandler(error, req, res, next) {
     } else if (error.type === "entity.too.large") {
         statusCode = 413;
         message = "Request body is too large";
+    } else if (error.name === "MulterError") {
+        if (error.code === "LIMIT_FILE_SIZE") {
+            statusCode = 413;
+            message = "Uploaded image exceeds the allowed size limit";
+        } else {
+            statusCode = 400;
+            message = error.code === "LIMIT_UNEXPECTED_FILE"
+                ? "Only one file in the image field is accepted"
+                : "Invalid multipart image upload";
+        }
     }
 
     if (statusCode < 400 || statusCode > 599) statusCode = 500;

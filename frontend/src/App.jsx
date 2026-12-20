@@ -9,6 +9,7 @@ import ConnectionsPage from './pages/ConnectionsPage'
 import NotificationsPage from './pages/NotificationsPage'
 import PostPage from './pages/PostPage'
 import CreatePostPage from './pages/CreatePostPage'
+import ChatPage from './pages/ChatPage'
 import './App.css'
 
 function RequireAuth({ children }) {
@@ -27,6 +28,7 @@ function RouteTree() {
       <Route path="search" element={<SearchPage />} />
       <Route path="profile/:id" element={<ProfilePage />} />
       <Route path="profile/:id/connections" element={<ConnectionsPage />} />
+      <Route path="chat" element={<RequireAuth><ChatPage /></RequireAuth>} />
       <Route path="post/:id" element={<PostPage />} />
       <Route path="notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
       <Route path="create" element={<RequireAuth><CreatePostPage /></RequireAuth>} />

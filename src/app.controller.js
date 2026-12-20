@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -7,6 +8,9 @@ import authController from "./modules/auth/auth.controller.js";
 import userController from "./modules/user/user.controller.js";
 import blogController from "./modules/blog/blog.controller.js";
 import notificationController from "./modules/notification/notification.controller.js";
+import { profileUploadDirectory } from "./modules/user/profile-image.upload.js";
+import chatController from "./modules/chat/chat.controller.js";
+import { attachChatSocket } from "./modules/chat/chat.socket.js";
 
 const getAllowedOrigins = () => (process.env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173")
     .split(",")
@@ -35,6 +39,11 @@ export const createApp = () => {
     }));
     app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || "1mb" }));
 
+    app.use("/media/profile", (req, res, next) => {
+        res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+        next();
+    }, express.static(profileUploadDirectory, { dotfiles: "deny", fallthrough: false, index: false }));
+
     app.get("/health", async (req, res) => {
         try {
             await connection.query("SELECT 1");
@@ -48,6 +57,7 @@ export const createApp = () => {
     app.use("/user", userController);
     app.use("/blog", blogController);
     app.use("/notification", notificationController);
+    app.use("/chat", chatController);
 
     app.use(notFoundHandler);
     app.use(errorHandler);
@@ -62,8 +72,11 @@ export async function bootstrap() {
         throw new Error("PORT must be an integer between 1 and 65535");
     }
 
+    const server = createServer(app);
+    attachChatSocket(server);
+
     return new Promise((resolve, reject) => {
-        const server = app.listen(port, () => {
+        server.listen(port, () => {
             console.log(`Server listening on port ${port}`);
             resolve(server);
         });
