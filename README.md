@@ -1,79 +1,130 @@
-# SocialMediaApp Backend
+# SocialMediaApp
 
-Backend تعليمي مبني بـNode.js ES modules وExpress 5 وMariaDB/MySQL باستخدام `mysql2/promise` وPromise Pool.
+A full-stack social media application built with **Node.js (ES modules)**, **Express 5**, **MySQL/MariaDB** (`mysql2/promise` pool), **Socket.IO**, and a **React 19 + Vite** frontend (bilingual Arabic/English with RTL/LTR support).
 
-## التشغيل المحلي
+## Features
 
-1. ثبّت dependencies باستخدام `npm install`.
-2. انسخ `.env.example` إلى `.env`، ثم اضبط بيانات قاعدة البيانات و`JWT_SECRET`.
-3. تأكد أن قاعدة البيانات `blogapp` موجودة، وأن migrations الموجودة في `src/DB/migrations` طُبقت.
-4. شغّل الخادم بـ`npm run start:dev`.
-5. شغّل الاختبارات بـ`npm test`.
+- **Authentication & Security:** JWT (`HS256`) authentication, `bcryptjs` password hashing, `helmet` security headers, `cors` origin allowlisting, auth rate limiting (10 requests per 15 minutes per IP on `/auth/signup` and `/auth/login`), and centralized JSON error handling.
+- **User Profiles & Media:** Public profiles with follower/following counts, self-service profile updates (`firstName`, `DOB`), account deletion with media cleanup, and avatar/cover image uploads (`multer` + magic-byte validation for JPEG, PNG, and WebP).
+- **Blogs & Feed:** Full blog CRUD with ownership enforcement, paginated blog listing, search, user-specific blog lists, and a personalized following feed (`isLiked`, `likesCount`, `commentsCount`).
+- **Social Interactions:** Idempotent likes/unlikes, paginated comments with author/post-owner deletion rules, and follow/unfollow with self-follow prevention.
+- **Notifications:** Follow, like, and comment notifications with unread count and mark-as-read endpoints.
+- **Real-Time Direct Chat:** Direct messaging over **Socket.IO** with message persistence, cursor-based history pagination, presence, and typing indicators.
 
-الخادم لا يبدأ الاستماع على `PORT` قبل نجاح اختبار اتصال قاعدة البيانات. لا ترفع ملف `.env` إلى Git. `DB_PASSWORD` يمكن أن تكون فارغة فقط إذا كانت قاعدة البيانات المحلية مضبوطة بدون كلمة مرور.
+## Project Structure
 
-## متغيرات البيئة
+- `src/` — Express 5 API, MySQL connection pool, SQL migrations (`src/DB/migrations/`), modules (`auth`, `user`, `blog`, `notification`, `chat`), and Socket.IO server.
+- `frontend/` — React 19 + Vite SPA (`frontend/vercel.json` included for SPA routing).
+- `tests/` — Automated `node --test` suites covering security middleware, end-to-end social flows, and chat validation/integration.
 
-| المتغير | الاستخدام |
+## Local Setup
+
+### 1. Backend
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env` and configure your database credentials and `JWT_SECRET`.
+3. Create the `blogapp` database in MySQL/MariaDB and run all SQL migrations in `src/DB/migrations/` in order:
+   - `000_create_users_blogs.sql`
+   - `001_create_likes_comments.sql`
+   - `002_create_follows.sql`
+   - `003_create_notifications.sql`
+   - `004_add_user_profile_image_keys.sql`
+   - `005_create_chat_messages.sql`
+4. Start the development server:
+   ```bash
+   npm run start:dev
+   ```
+   *(The server verifies database connectivity before listening on `PORT`.)*
+
+### 2. Frontend
+
+1. Install dependencies and start the Vite dev server:
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+2. Optionally configure `frontend/.env` with `VITE_API_BASE_URL` (defaults to `http://localhost:3000`).
+
+### 3. Tests
+
+Run the backend test suite (requires a running MySQL/MariaDB instance with the migrations applied):
+```bash
+npm test
+```
+
+## Environment Variables
+
+| Variable | Purpose |
 | --- | --- |
-| `JWT_SECRET` | سر عشوائي قوي وفريد، لا يقل عن 32 bytes. |
-| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | إعدادات قاعدة البيانات. |
-| `DB_CONNECTION_LIMIT` | الحد الأعلى لاتصالات الـPool؛ الافتراضي 10. |
-| `PORT` | منفذ Express؛ الافتراضي 3000. |
-| `CORS_ORIGINS` | Origins مسموحة مفصولة بفواصل؛ الافتراضي `http://localhost:5173,http://127.0.0.1:5173`. |
-| `JSON_BODY_LIMIT` | أقصى حجم JSON body؛ الافتراضي `1mb`. |
+| `JWT_SECRET` | Strong random secret for signing JWTs (at least 32 bytes). |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL/MariaDB connection settings. |
+| `DB_CONNECTION_LIMIT` | Connection pool size (default `10`). |
+| `PORT` | HTTP server port (default `3000`). |
+| `CORS_ORIGINS` | Comma-separated allowed origins (default `http://localhost:5173,http://127.0.0.1:5173`). |
+| `JSON_BODY_LIMIT` | Maximum JSON request body size (default `1mb`). |
+| `UPLOAD_DIR` | Directory for uploaded profile images (default `./uploads/profile`). |
+| `TRUST_PROXY` | Set to `1` behind a reverse proxy (e.g. Railway) so rate limiting uses the client IP. |
 
-## Authentication وSecurity
+## API Reference
 
-المسارات المحمية تتطلب Header بالشكل `Authorization: Bearer <accessToken>`. الـJWT يتحقق باستخدام HS256. `GET /user/:id/profile` و`GET /user/:id/blogs` يدعمان Token اختياريًا؛ لو أُرسل Token غير صالح يرجع endpoint خطأ مصادقة.
+Protected routes require `Authorization: Bearer <accessToken>`. Routes marked with optional auth accept requests without a token and enrich the response (e.g. `isLiked`, `isFollowing`) when a valid token is provided, returning `401` if a malformed/expired token is sent.
 
-تُطبّق CORS وفق `CORS_ORIGINS`، وتُضاف security headers بواسطة Helmet. يوجد حد 10 طلبات لكل IP خلال 15 دقيقة على `POST /auth/signup` و`POST /auth/login`. أخطاء التطبيق والـMalformed JSON والـ404 ترجع JSON موحدًا، وأخطاء 5xx لا تكشف تفاصيل داخلية للعميل.
+### Health
 
-## API Routes
+- `GET /health` — Verifies server and database pool connectivity (`200` or `503`).
 
 ### Authentication
 
-- `POST /auth/signup` — إنشاء حساب. Body: `firstName`, `middleName`, `lastName`, `email`, `password`, `confirmpassword`.
-- `POST /auth/login` — تسجيل دخول. Body: `email`, `password`؛ الاستجابة الناجحة تتضمن `accessToken` وبيانات مستخدم آمنة.
+- `POST /auth/signup` — Create an account (`firstName`, `middleName`, `lastName`, `email`, `password`, `confirmpassword`).
+- `POST /auth/login` — Authenticate and receive `accessToken` + safe user data (`email`, `password`).
 
-### Users وFollows
+### Users, Profiles & Follows
 
-- `GET /user/search?searchKey=<text>&page=1&limit=10` — بحث المستخدمين مع Pagination.
-- `GET /user/:id/profile` — الملف الشخصي، عدد المتابعين والمتابَعين، و`isFollowing` عند إرسال Token صالح.
-- `GET /user/:id/blogs?page=1&limit=10` — منشورات مستخدم محدد؛ `isLiked` متاح مع Token صالح.
-- `GET /user/me/blogs?page=1&limit=10` — منشورات صاحب الـToken.
-- `PATCH /user/:id` و`DELETE /user/:id` — تعديل أو حذف الحساب نفسه فقط.
-- `POST /user/:id/follow` و`DELETE /user/:id/follow` — متابعة أو إلغاء متابعة.
-- `GET /user/:id/followers?page=1&limit=10` و`GET /user/:id/following?page=1&limit=10` — قوائم العلاقات مع Pagination.
+- `GET /user/search?searchKey=<text>&page=1&limit=10` — Paginated user search.
+- `GET /user/:id/profile` — Public profile, follower/following counts, avatar/cover URLs, and `isFollowing` (optional auth).
+- `GET /user/:id/blogs?page=1&limit=10` — User's blogs (optional auth).
+- `GET /user/me/blogs?page=1&limit=10` — Current user's blogs (auth required).
+- `PUT /user/me/avatar` — Upload avatar image (`multipart/form-data`, field `image`, JPEG/PNG/WebP up to 2 MB, auth required).
+- `PUT /user/me/cover` — Upload cover image (`multipart/form-data`, field `image`, JPEG/PNG/WebP up to 5 MB, auth required).
+- `GET /media/profile/<filename>` — Serves uploaded profile media.
+- `PATCH /user/:id` — Update own `firstName` and/or `DOB` (auth required).
+- `DELETE /user/:id` — Delete own account and associated uploaded media (auth required).
+- `POST /user/:id/follow` / `DELETE /user/:id/follow` — Follow or unfollow a user (auth required).
+- `GET /user/:id/followers?page=1&limit=10` / `GET /user/:id/following?page=1&limit=10` — Paginated follow lists.
 
-### Blogs وFeed وInteractions
+### Blogs, Feed & Interactions
 
-- `POST /blog/create` — إنشاء Blog (JWT مطلوب). Body: `title`, `content`.
-- `GET /blog/list?page=1&limit=10` — قائمة المنشورات؛ Token اختياري لإضافة `isLiked`.
-- `GET /blog/search?searchKey=<text>&page=1&limit=10` — بحث المنشورات.
-- `GET /blog/feed?page=1&limit=10` — Feed منشورات الحسابات التي يتابعها المستخدم (JWT مطلوب).
-- `GET /blog/:id` — منشور واحد؛ Token اختياري.
-- `PATCH /blog/:id` و`DELETE /blog/:id` — تعديل/حذف منشور صاحبه فقط.
-- `POST /blog/:id/like` و`DELETE /blog/:id/like` — Like أو إزالته (JWT مطلوب).
-- `GET /blog/:id/likes?page=1&limit=10` — قائمة الـLikes لمنشور واحد.
-- `GET /blog/:id/comments?page=1&limit=10` — تعليقات منشور واحد.
-- `POST /blog/:id/comments` — إضافة تعليق (Body: `content`, JWT مطلوب).
-- `PATCH /blog/comments/:commentId` — تعديل تعليق صاحبه (Body: `content`, JWT مطلوب).
-- `DELETE /blog/comments/:commentId` — حذف تعليق صاحبه أو صاحب المنشور (JWT مطلوب).
+- `POST /blog/create` — Create a blog (`title`, `content`, auth required).
+- `GET /blog/list?page=1&limit=10` — Paginated blog list (optional auth).
+- `GET /blog/search?searchKey=<text>&page=1&limit=10` — Paginated blog search (optional auth).
+- `GET /blog/feed?page=1&limit=10` — Paginated feed of followed users' blogs (auth required).
+- `GET /blog/:id` — Single blog details (optional auth).
+- `PATCH /blog/:id` / `DELETE /blog/:id` — Update or delete own blog (auth required).
+- `POST /blog/:id/like` / `DELETE /blog/:id/like` — Like or unlike a blog (auth required).
+- `GET /blog/:id/likes?page=1&limit=10` — Paginated likes list for a blog.
+- `GET /blog/:id/comments?page=1&limit=10` — Paginated comments for a blog.
+- `POST /blog/:id/comments` — Create a comment (`content`, auth required).
+- `PATCH /blog/comments/:commentId` — Edit own comment (`content`, auth required).
+- `DELETE /blog/comments/:commentId` — Delete comment as comment author or blog author (auth required).
 
-### Notifications
+### Notifications (Auth Required)
 
-كل مسارات الإشعارات تتطلب JWT:
+- `GET /notification/list?page=1&limit=10` — Current user's notifications.
+- `GET /notification/unread-count` — Unread notifications count.
+- `PATCH /notification/:id/read` — Mark a single notification as read.
+- `PATCH /notification/read-all` — Mark all notifications as read.
 
-- `GET /notification/list?page=1&limit=10` — إشعارات المستخدم الحالي فقط.
-- `GET /notification/unread-count` — عدد غير المقروء.
-- `PATCH /notification/:id/read` — تعليم إشعار واحد للمستخدم الحالي كمقروء.
-- `PATCH /notification/read-all` — تعليم كل إشعارات المستخدم الحالي كمقروءة.
+### Direct Chat (Auth Required)
 
-### Pagination وResponses
+- `GET /chat/conversations` — List active conversations.
+- `GET /chat/:userId/messages?limit=50&before=<messageId>` — Cursor-paginated direct message history.
+- **Socket.IO:** Connects to the backend origin with JWT authentication for real-time messaging, presence, and typing indicators.
 
-`page` و`limit` اختياريان؛ الافتراضي `page=1&limit=10` والحد الأعلى `limit=100`. استجابات القوائم تتضمن عادةً `data` وبيانات `pagination` مثل `totalItems` و`totalPages`. معظم الاستجابات تتضمن `message`. أخطاء التحقق ترجع HTTP 400، وأخطاء الملكية التي يجب ألا تكشف وجود مورد لشخص آخر ترجع 404.
+## Deployment (Railway + Vercel)
 
-## الاختبارات
-
-تشغّل `npm test` اختبارات Node.js المدمجة، وتشمل JWT required/optional، CORS preflight، security headers، malformed JSON، JSON 404، وRate Limiting. اختبار الـRate Limiting يرسل محاولات Login فعلية لا تُنشئ بيانات، لذلك يجب أن تكون MariaDB شغالة وأن تكون إعدادات `.env` صحيحة. الاختبارات الحالية لا تنشئ حسابات أو Blogs تجريبية؛ اختبارات التكامل الشاملة لعمليات CRUD والصلاحيات تظل خطوة إضافية قبل الإطلاق.
+- **Backend + MySQL on Railway:** Recommended for persistent Express + Socket.IO connections. Apply all migrations (`000`–`005`), set `TRUST_PROXY=1`, attach a persistent **Volume** and set `UPLOAD_DIR` (e.g. `/data/uploads/profile`) so uploaded images persist across deploys, and set `CORS_ORIGINS` to your Vercel frontend URL.
+- **Frontend on Vercel:** Import the repository with **Root Directory** set to `frontend`, framework preset **Vite**, and set `VITE_API_BASE_URL` to your Railway backend URL.
